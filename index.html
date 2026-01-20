@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🐰 兔兔塔罗屋 🐰</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: A cute, rounded font -->
+    <link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+
+    <style>
+        /* --- 核心样式与动画 --- */
+        body {
+            font-family: 'ZCOOL KuaiLe', cursive;
+            background-color: #1a0b2e; /* 深紫色背景 */
+            color: white;
+            overflow-x: hidden;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            user-select: none; /* 防止点击过快选中文字 */
+        }
+
+        /* 背景星星动画 */
+        .stars {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+        }
+        .star {
+            position: absolute;
+            background: white;
+            border-radius: 50%;
+            opacity: 0.8;
+            animation: twinkle var(--duration) infinite ease-in-out;
+        }
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.3; transform: scale(0.8); }
+            50% { opacity: 1; transform: scale(1.2); box-shadow: 0 0 10px white; }
+        }
+
+        /* 3D 卡片翻转效果 */
+        .tarot-card-container {
+            perspective: 1000px;
+            cursor: pointer;
+            transition: transform 0.3s ease;
+        }
+        .tarot-card {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275); /* 弹性效果 */
+            border-radius: 12px;
+        }
+        .tarot-card.flipped {
+            transform: rotateY(180deg);
+        }
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 12px;
+            border: 3px solid #000; /* 卡通描边 */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+        
+        /* 牌背设计 */
+        .card-back {
+            background: linear-gradient(135deg, #4c1d95 0%, #6d28d9 100%);
+            /* 图案 */
+            background-image: radial-gradient(#a78bfa 15%, transparent 16%),
+            radial-gradient(#a78bfa 15%, transparent 16%);
+            background-size: 20px 20px;
+            background-position: 0 0, 10px 10px;
+        }
+        /* 牌背中心的图案 */
+        .card-back::after {
+            content: '🐰'; /* 配合标题改成了小兔子 */
+            font-size: 2rem;
+            filter: drop-shadow(0 0 5px rgba(255,255,255,0.5));
+        }
+
+        /* 牌面设计 */
+        .card-front {
+            background: #fff0f5; /* 浅粉白 */
+            color: #4c1d95;
+            transform: rotateY(180deg);
+        }
+
+        /* 卡片被选中时的禁用状态 */
+        .disabled-card {
+            opacity: 0;
+            pointer-events: none;
+            transform: translateY(20px);
+            transition: opacity 0.3s;
+        }
+
+        /* 输入框聚焦效果 */
+        .cartoon-input:focus {
+            outline: none;
+            box-shadow: 4px 4px 0px #a78bfa;
+            transform: translate(-2px, -2px);
+        }
+
+        /* 动画类 */
+        .fade-in-text {
+            animation: fadeIn 0.8s forwards;
+            opacity: 0;
+        }
+        @keyframes fadeIn {
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* 桌面区域的槽位虚线框 */
+        .slot {
+            border: 2px dashed rgba(255,255,255,0.3);
+            border-radius: 12px;
+            transition: all 0.3s;
+        }
+        .slot.active {
+            border-color: #d8b4fe;
+            background: rgba(216, 180, 254, 0.1);
+        }
+
+    </style>
+</head>
+<body class="relative">
+
+    <!-- 背景星星容器 -->
+    <div id="stars-container" class="stars"></div>
+
+    <!-- 页面主体 -->
+    <main class="relative z-10 w-full max-w-4xl mx-auto p-4 flex flex-col h-screen">
+        
+        <!-- 头部标题 -->
+        <header class="text-center mt-6 mb-4">
+            <h1 class="text-4xl md:text-5xl text-yellow-300 drop-shadow-[2px_2px_0px_#000]">
+                <i class="fa-solid fa-carrot"></i> 兔兔塔罗屋 <i class="fa-solid fa-wand-sparkles"></i>
+            </h1>
+            <p class="text-purple-200 mt-2 text-sm tracking-widest">相信你的直觉，寻找心中的答案</p>
+        </header>
+
+        <!-- 提问区域 -->
+        <section id="question-section" class="flex flex-col items-center justify-center mb-6 transition-all duration-500">
+            <div class="bg-purple-900/80 p-6 rounded-2xl border-4 border-black shadow-[4px_4px_0px_#6d28d9] w-full max-w-lg">
+                <label class="block text-purple-200 mb-2 text-lg">你想问什么呢？</label>
+                <div class="flex gap-2">
+                    <input type="text" id="question-input" placeholder="例如：我最近的运势如何？" 
+                        class="cartoon-input w-full px-4 py-3 rounded-xl border-2 border-purple-500 bg-purple-100 text-purple-900 placeholder-purple-300 text-lg transition-all">
+                    <button onclick="confirmQuestion()" id="start-btn"
+                        class="bg-yellow-400 hover:bg-yellow-300 text-purple-900 font-bold px-6 py-3 rounded-xl border-2 border-black shadow-[2px_2px_0px_#000] active:translate-y-1 active:shadow-none transition-all">
+                        开始
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 游戏主桌面 -->
+        <section id="game-table" class="flex-1 flex flex-col relative hidden opacity-0 transition-opacity duration-700">
+            
+            <!-- 状态提示 -->
+            <div id="status-text" class="text-center text-xl text-purple-200 mb-4 h-8">
+                请闭上眼睛默念问题，然后抽取 <span class="text-yellow-300 font-bold">3</span> 张牌...
+            </div>
+
+            <!-- 抽取的牌展示区 (三个槽位) -->
+            <div class="flex justify-center items-center gap-4 md:gap-8 mb-auto min-h-[220px]">
+                <div class="slot w-24 h-40 md:w-32 md:h-52 relative flex items-center justify-center" id="slot-0"></div>
+                <div class="slot w-24 h-40 md:w-32 md:h-52 relative flex items-center justify-center" id="slot-1"></div>
+                <div class="slot w-24 h-40 md:w-32 md:h-52 relative flex items-center justify-center" id="slot-2"></div>
+            </div>
+
+            <!-- 解析区域 (初始隐藏) -->
+            <div id="result-area" class="hidden w-full bg-white/10 backdrop-blur-md rounded-2xl border-2 border-white/20 p-6 mb-20 overflow-y-auto max-h-[40vh]">
+                <h2 class="text-2xl text-center text-yellow-300 mb-4 border-b-2 border-white/10 pb-2">🔮 牌面解读</h2>
+                <div id="result-content" class="space-y-4 text-left text-purple-100 leading-relaxed">
+                    <!-- 内容由JS插入 -->
+                </div>
+                <div class="mt-6 text-center">
+                    <button onclick="resetGame()" class="bg-pink-500 hover:bg-pink-400 text-white text-xl px-8 py-3 rounded-full border-2 border-white shadow-[0_0_15px_rgba(236,72,153,0.5)] transition-all transform hover:scale-105">
+                        再问一次
+                    </button>
+                </div>
+            </div>
+
+            <!-- 底部牌堆区域 -->
+            <div id="deck-area" class="flex justify-center items-end -mb-10 pb-10 h-32 relative">
+                <!-- 牌堆由JS生成 -->
+            </div>
+            
+        </section>
+
+    </main>
+
+    <script>
+        // --- 数据: 简化的塔罗牌数据 (Mock Data) ---
+        const tarotData = [
+            { name: "愚人", icon: "fa-person-walking", meaning: "新的开始、冒险、天真、自由。", detail: "这张牌代表你即将踏上一段新的旅程。保持开放的心态，不要害怕未知，相信直觉会指引你。" },
+            { name: "魔术师", icon: "fa-wand-magic-sparkles", meaning: "创造力、技能、意志力、显化。", detail: "你拥有实现目标所需的一切资源。现在是行动的最佳时机，发挥你的才华吧！" },
+            { name: "女祭司", icon: "fa-moon", meaning: "直觉、神秘、潜意识、智慧。", detail: "静下心来倾听内心的声音。有些答案不在外部世界，而在你的直觉深处。" },
+            { name: "女皇", icon: "fa-crown", meaning: "丰盛、母性、自然、感官享受。", detail: "这是一个充满创造力和丰收的时期。享受生活的美好，善待自己和周围的人。" },
+            { name: "皇帝", icon: "fa-chess-king", meaning: "权威、结构、稳固、领导力。", detail: "你需要建立秩序和规则。理性的规划和坚定的执行力将帮助你达成目标。" },
+            { name: "恋人", icon: "fa-heart", meaning: "爱情、和谐、选择、价值观。", detail: "这关乎重要的人际关系或人生选择。追随你的心，做出符合你真实价值观的决定。" },
+            { name: "战车", icon: "fa-horse-head", meaning: "胜利、决心、行动、控制。", detail: "克服障碍需要坚强的意志。只要你不放弃，保持专注，胜利就在前方。" },
+            { name: "力量", icon: "fa-hand-fist", meaning: "勇气、耐心、同情心、内在力量。", detail: "真正的力量是温柔而坚定的。用耐心和爱去化解困难，而不是单纯的对抗。" },
+            { name: "隐士", icon: "fa-lantern", meaning: "反思、独处、引导、寻求真理。", detail: "给自己一些独处的时间。暂时远离喧嚣，向内探索，你会找到需要的指引。" },
+            { name: "命运之轮", icon: "fa-spinner", meaning: "改变、周期、运气、转折点。", detail: "生活充满了起伏。顺应变化的潮流，好运即将到来，要抓住机会。" },
+            { name: "正义", icon: "fa-scale-balanced", meaning: "公平、真理、因果、法律。", detail: "保持客观和公正。你的每一个决定都会产生相应的后果，请三思而后行。" },
+            { name: "星星", icon: "fa-star", meaning: "希望、灵感、宁静、治愈。", detail: "即使在黑暗中，希望之光依然存在。保持乐观，你的愿望有机会实现。" }
+        ];
+
+        // --- 游戏状态 ---
+        let gameState = {
+            hasQuestion: false,
+            selectedCards: [], 
+            isAnimating: false
+        };
+
+        // --- DOM 元素 ---
+        const questionSection = document.getElementById('question-input');
+        const deckArea = document.getElementById('deck-area');
+        const gameTable = document.getElementById('game-table');
+        const questionContainer = document.getElementById('question-section');
+        const resultArea = document.getElementById('result-area');
+        const statusText = document.getElementById('status-text');
+
+        // --- 初始化背景星星 ---
+        function initStars() {
+            const container = document.getElementById('stars-container');
+            for(let i=0; i<50; i++) {
+                const star = document.createElement('div');
+                star.className = 'star';
+                const size = Math.random() * 3 + 1;
+                star.style.width = size + 'px';
+                star.style.height = size + 'px';
+                star.style.left = Math.random() * 100 + '%';
+                star.style.top = Math.random() * 100 + '%';
+                star.style.setProperty('--duration', (Math.random() * 3 + 2) + 's');
+                star.style.animationDelay = Math.random() * 5 + 's';
+                container.appendChild(star);
+            }
+        }
+
+        // --- 初始化牌堆 ---
+        function initDeck() {
+            deckArea.innerHTML = '';
+            const shuffled = [...tarotData].sort(() => 0.5 - Math.random());
+            
+            shuffled.forEach((cardData, index) => {
+                const cardContainer = document.createElement('div');
+                cardContainer.className = 'tarot-card-container w-16 h-28 md:w-20 md:h-36 mx-[-10px] md:mx-[-15px] hover:-translate-y-4 transition-transform duration-300';
+                cardContainer.style.zIndex = index; 
+                cardContainer.dataset.index = index;
+                
+                const cardInner = document.createElement('div');
+                cardInner.className = 'tarot-card';
+                cardInner.id = `card-${index}`;
+
+                const cardBack = document.createElement('div');
+                cardBack.className = 'card-face card-back';
+                
+                const cardFront = document.createElement('div');
+                cardFront.className = 'card-face card-front';
+                cardFront.innerHTML = `
+                    <div class="text-3xl md:text-4xl mb-2 text-purple-600"><i class="fa-solid ${cardData.icon}"></i></div>
+                    <div class="font-bold text-sm md:text-base">${cardData.name}</div>
+                    <div class="text-[10px] text-gray-500 mt-1">正位</div>
+                `;
+
+                cardInner.appendChild(cardBack);
+                cardInner.appendChild(cardFront);
+                cardContainer.appendChild(cardInner);
+                
+                cardContainer.onclick = () => handleCardClick(cardContainer, cardInner, cardData);
+
+                deckArea.appendChild(cardContainer);
+            });
+        }
+
+        // --- 核心逻辑: 确认问题 ---
+        function confirmQuestion() {
+            const input = document.getElementById('question-input');
+            if(input.value.trim() === "") {
+                input.classList.add('animate-bounce');
+                setTimeout(() => input.classList.remove('animate-bounce'), 1000);
+                return;
+            }
+
+            gameState.hasQuestion = true;
+            
+            questionContainer.classList.add('opacity-0', 'translate-y-[-20px]');
+            setTimeout(() => {
+                questionContainer.classList.add('hidden');
+                gameTable.classList.remove('hidden');
+                void gameTable.offsetWidth; 
+                gameTable.classList.remove('opacity-0');
+            }, 500);
+
+            initDeck();
+        }
+
+        // --- 核心逻辑: 抽牌动画与处理 ---
+        function handleCardClick(containerElement, innerCard, data) {
+            if (gameState.isAnimating) return;
+            if (gameState.selectedCards.length >= 3) return;
+            
+            if (containerElement.classList.contains('disabled-card')) return;
+
+            gameState.isAnimating = true;
+            
+            const slotIndex = gameState.selectedCards.length;
+            const targetSlot = document.getElementById(`slot-${slotIndex}`);
+            
+            const startRect = containerElement.getBoundingClientRect();
+            const targetRect = targetSlot.getBoundingClientRect();
+
+            const flyingCard = containerElement.cloneNode(true);
+            const flyingInner = flyingCard.querySelector('.tarot-card');
+            
+            flyingCard.style.position = 'fixed';
+            flyingCard.style.top = startRect.top + 'px';
+            flyingCard.style.left = startRect.left + 'px';
+            flyingCard.style.width = startRect.width + 'px';
+            flyingCard.style.height = startRect.height + 'px';
+            flyingCard.style.margin = '0';
+            flyingCard.style.zIndex = '100';
+            flyingCard.classList.remove('hover:-translate-y-4');
+            
+            document.body.appendChild(flyingCard);
+            containerElement.classList.add('disabled-card');
+
+            setTimeout(() => {
+                flyingCard.style.transition = 'all 0.8s ease-in-out';
+                flyingCard.style.top = targetRect.top + 'px';
+                flyingCard.style.left = targetRect.left + 'px';
+                flyingCard.style.width = targetRect.width + 'px';
+                flyingCard.style.height = targetRect.height + 'px';
+            }, 20);
+
+            setTimeout(() => {
+                flyingInner.classList.add('flipped');
+                
+                flyingCard.style.position = 'absolute';
+                flyingCard.style.top = '0';
+                flyingCard.style.left = '0';
+                flyingCard.style.width = '100%';
+                flyingCard.style.height = '100%';
+                flyingCard.style.transition = 'none';
+                
+                targetSlot.innerHTML = '';
+                targetSlot.appendChild(flyingCard);
+                targetSlot.classList.add('active');
+
+                gameState.selectedCards.push(data);
+                gameState.isAnimating = false;
+
+                const left = 3 - gameState.selectedCards.length;
+                if(left > 0) {
+                    statusText.innerHTML = `还需要抽取 <span class="text-yellow-300 font-bold">${left}</span> 张牌...`;
+                } else {
+                    statusText.innerHTML = "正在连接宇宙能量，解析中...";
+                    setTimeout(showResults, 1000); 
+                }
+
+            }, 820);
+        }
+
+        // --- 核心逻辑: 显示解析 ---
+        function showResults() {
+            deckArea.classList.add('opacity-0', 'pointer-events-none');
+            deckArea.style.transition = 'opacity 0.5s';
+            
+            resultArea.classList.remove('hidden');
+            const content = document.getElementById('result-content');
+            content.innerHTML = '';
+
+            const titles = ['过去 / 原因', '现在 / 现状', '未来 / 建议'];
+            const cards = gameState.selectedCards;
+
+            let html = '';
+            cards.forEach((card, index) => {
+                html += `
+                    <div class="mb-4 p-3 bg-purple-900/50 rounded-lg border border-purple-500/30 opacity-0 fade-in-text" style="animation-delay: ${index * 0.5}s">
+                        <div class="text-pink-300 text-sm font-bold mb-1">✦ ${titles[index]}</div>
+                        <div class="flex items-center gap-2 mb-2">
+                            <i class="fa-solid ${card.icon} text-yellow-300"></i>
+                            <span class="text-lg font-bold text-white">${card.name}</span>
+                        </div>
+                        <div class="text-sm text-purple-100">${card.detail}</div>
+                    </div>
+                `;
+            });
+
+            html += `
+                <div class="mt-6 p-4 bg-gradient-to-r from-purple-800 to-indigo-900 rounded-xl border-2 border-yellow-400/50 opacity-0 fade-in-text" style="animation-delay: 1.8s">
+                    <h3 class="text-yellow-300 font-bold mb-2"><i class="fa-solid fa-wand-magic-sparkles"></i> 综合启示</h3>
+                    <p class="text-sm leading-6">
+                        这三张牌展示了一个完整的能量流动。从${cards[0].name}的${cards[0].meaning}出发，
+                        经过${cards[1].name}的转化，指引你走向${cards[2].name}的状态。
+                        兔兔建议你保持${cards[2].meaning}的心态，答案就在你心中。
+                    </p>
+                </div>
+            `;
+
+            content.innerHTML = html;
+            
+            setTimeout(() => {
+                resultArea.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }, 500);
+        }
+
+        // --- 重置游戏 ---
+        function resetGame() {
+            gameState = {
+                hasQuestion: false,
+                selectedCards: [],
+                isAnimating: false
+            };
+            
+            gameTable.classList.add('hidden', 'opacity-0');
+            resultArea.classList.add('hidden');
+            deckArea.classList.remove('opacity-0', 'pointer-events-none');
+            
+            questionContainer.classList.remove('hidden');
+            setTimeout(() => {
+                questionContainer.classList.remove('opacity-0', 'translate-y-[-20px]');
+            }, 50);
+
+            for(let i=0; i<3; i++) {
+                const slot = document.getElementById(`slot-${i}`);
+                slot.innerHTML = '';
+                slot.classList.remove('active');
+            }
+
+            document.getElementById('question-input').value = '';
+            statusText.innerHTML = `请闭上眼睛默念问题，然后抽取 <span class="text-yellow-300 font-bold">3</span> 张牌...`;
+        }
+
+        initStars();
+
+    </script>
+</body>
+</html>
